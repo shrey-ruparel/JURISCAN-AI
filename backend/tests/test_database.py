@@ -116,6 +116,7 @@ def test_all_tables_registered():
         "clauses",
         "analyses",
         "risk_findings",
+        "stored_uploads",
         "lawyer_profiles",
         "cases",
         "case_documents",

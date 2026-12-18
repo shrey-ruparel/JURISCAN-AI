@@ -56,7 +56,7 @@ export function PrivacyPage() {
       title="Privacy Policy"
       summary="How JurisScan-AI collects, uses and protects the information you provide when you use the service."
     >
-      <p className="text-sm text-muted-foreground">Last updated: [date to be confirmed]</p>
+      <p className="text-sm text-muted-foreground">Last updated: 18 December 2026</p>
 
       <Section heading="Who we are">
         <p>
@@ -106,7 +106,7 @@ export function PrivacyPage() {
         <p>
           We do not sell your personal information. We share it only with service providers that
           help us run the Service (for example hosting and email delivery), and only as needed to
-          provide it. Current providers: [list of subprocessors to be confirmed]. We may disclose
+          provide it. Current providers: Render (application hosting, Singapore region) and Neon (managed PostgreSQL database). We may disclose
           information where required by law.
         </p>
       </Section>
@@ -115,7 +115,7 @@ export function PrivacyPage() {
         <p>
           We keep account and content data for as long as your account is active or as needed to
           provide the Service. You can delete documents from your workspace, and you can request
-          deletion of your account. Retention periods: [retention period to be confirmed].
+          deletion of your account. Retention periods: documents and their analyses are kept until you delete them, or until your company workspace's retention period ends if your administrator sets one. Account data is kept until the account is deleted.
         </p>
       </Section>
 
@@ -123,7 +123,7 @@ export function PrivacyPage() {
         <p>
           We protect accounts with hashed passwords and token-based sessions, and we restrict access
           to data by role. How data is encrypted at rest and in transit depends on the hosting
-          environment: [security and hosting specifics to be confirmed].
+          environment: all traffic is served over HTTPS (TLS), and uploaded documents, their extracted text and clauses are encrypted at rest with AES-256-GCM using a separate key for each document.
         </p>
       </Section>
 
@@ -155,7 +155,7 @@ export function TermsPage() {
       title="Terms of Service"
       summary="The rules for using JurisScan-AI, including important limits on what the analysis can do."
     >
-      <p className="text-sm text-muted-foreground">Last updated: [date to be confirmed]</p>
+      <p className="text-sm text-muted-foreground">Last updated: 18 December 2026</p>
 
       <Section heading="Acceptance">
         <p>

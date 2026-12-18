@@ -114,6 +114,11 @@ class Settings(BaseSettings):
 
     document_encryption_active_key_id: str = ""
     document_encryption_keys: str = Field(default="", repr=False)
+    # Convenience for hosts that can generate one secret but not a JSON key
+    # ring: a single base64 32-byte key, used as key id
+    # DOCUMENT_ENCRYPTION_ACTIVE_KEY_ID (default "v1"). Ignored when
+    # DOCUMENT_ENCRYPTION_KEYS is set.
+    document_encryption_key: str = Field(default="", repr=False)
 
     # Brute-force protection for the unauthenticated auth endpoints
     # (/auth/login, /auth/register). Limits are per client IP, per process.
@@ -200,6 +205,10 @@ class Settings(BaseSettings):
     company_invitation_rate_limit_max_requests: int = Field(default=10, ge=0)
     company_invitation_rate_limit_window_seconds: float = Field(default=60, ge=1)
 
+    # Where encrypted uploads live: "disk" (<data_dir>/uploads) or "database"
+    # (the stored_uploads table; for hosts without a persistent disk).
+    document_storage: Literal["disk", "database"] = "disk"
+
     data_dir: Path = BASE_DIR.parent / "data"
     models_dir: Path = BASE_DIR.parent / "models"
 
@@ -215,6 +224,14 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def resolve_database_url(self) -> "Settings":
         if self.database_url:
+            # Hosted Postgres (Neon, Render, Heroku) hands out postgres:// or
+            # postgresql:// URLs; use the installed psycopg 3 driver for them.
+            for prefix in ("postgres://", "postgresql://"):
+                if self.database_url.startswith(prefix):
+                    self.database_url = (
+                        "postgresql+psycopg://" + self.database_url[len(prefix):]
+                    )
+                    break
             return self
         userinfo = (
             f"{self.db_user}:{self.db_password}"
@@ -250,6 +267,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_document_encryption_settings(self) -> "Settings":
+        if not self.document_encryption_keys.strip() and self.document_encryption_key.strip():
+            self.document_encryption_active_key_id = (
+                self.document_encryption_active_key_id or "v1"
+            )
+            self.document_encryption_keys = json.dumps(
+                {self.document_encryption_active_key_id: self.document_encryption_key.strip()}
+            )
         raw = self.document_encryption_keys
         active_key_id = self.document_encryption_active_key_id
         if not raw.strip() and not active_key_id:

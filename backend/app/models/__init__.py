@@ -35,9 +35,11 @@ from app.models.document import Document
 from app.models.lawyer import LawyerProfile
 from app.models.risk_finding import RiskFinding
 from app.models.settings import ANALYSIS_MODELS, SEVERITY_LEVELS, UserSettings
+from app.models.stored_upload import StoredUpload
 from app.models.user import ACCOUNT_STATUSES, USER_ROLES, User
 
 __all__ = [
+    "StoredUpload",
     "ACCOUNT_STATUSES",
     "AdminAuditLog",
     "PasswordResetCode",

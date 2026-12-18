@@ -5,12 +5,17 @@ Uploads are encrypted with the document's data key and written under
 envelope is fsynced to a temporary file in the managed directory and then
 replaced into place, and the temporary file is removed if anything fails.
 Stored paths are considered private and must never be returned to API clients.
+
+With ``DOCUMENT_STORAGE=database`` the same encrypted envelope is kept in the
+``stored_uploads`` table instead, and the stored "path" is ``db:<uuid hex>``.
+That suits hosts whose disk is wiped on restart.
 """
 
 from __future__ import annotations
 
 import hashlib
 import os
+import re
 import tempfile
 from pathlib import Path
 from uuid import uuid4
@@ -24,6 +29,19 @@ from app.services.document_crypto import (
 
 _READ_DENIED = "Stored document file is outside the managed upload directory."
 _READ_FAILED = "Stored document file could not be read."
+_DB_PREFIX = "db:"
+_DB_REF = re.compile(r"db:[0-9a-f]{32}")
+
+
+def _is_db_ref(path: str | Path | None) -> bool:
+    return isinstance(path, str) and _DB_REF.fullmatch(path) is not None
+
+
+def _db_session():
+    # Imported lazily so the storage module has no import-time DB dependency.
+    from app.core.database import SessionLocal
+
+    return SessionLocal()
 
 
 def compute_content_hash(data: bytes) -> str:
@@ -43,6 +61,10 @@ def is_managed_path(path: str | Path | None) -> bool:
 
     if not path:
         return False
+    if _is_db_ref(path):
+        return True
+    if isinstance(path, str) and path.startswith(_DB_PREFIX):
+        return False
     try:
         candidate = Path(path).resolve()
     except OSError:
@@ -58,6 +80,21 @@ def save_upload(
     content_hash: str,
 ) -> str:
     """Encrypt and atomically persist raw upload bytes; return the private path."""
+
+    if settings.document_storage == "database":
+        from app.models.stored_upload import StoredUpload
+
+        envelope = encrypt_file(
+            data,
+            dek,
+            document_id=document_id,
+            content_hash=content_hash,
+        )
+        key = uuid4().hex
+        with _db_session() as db:
+            db.add(StoredUpload(id=key, envelope=envelope))
+            db.commit()
+        return f"{_DB_PREFIX}{key}"
 
     directory = upload_dir()
     destination = (directory / f"{uuid4().hex}.jse").resolve()
@@ -100,10 +137,19 @@ def read_upload(
 
     if not is_managed_path(path):
         raise DocumentEncryptionError(_READ_DENIED)
-    try:
-        envelope = Path(path).read_bytes()
-    except OSError:
-        raise DocumentEncryptionError(_READ_FAILED) from None
+    if _is_db_ref(path):
+        from app.models.stored_upload import StoredUpload
+
+        with _db_session() as db:
+            row = db.get(StoredUpload, path[len(_DB_PREFIX):])
+            envelope = row.envelope if row is not None else None
+        if envelope is None:
+            raise DocumentEncryptionError(_READ_FAILED)
+    else:
+        try:
+            envelope = Path(path).read_bytes()
+        except OSError:
+            raise DocumentEncryptionError(_READ_FAILED) from None
     return decrypt_file(
         envelope,
         dek,
@@ -117,6 +163,15 @@ def delete_upload(path: str | Path | None) -> bool:
 
     if not is_managed_path(path):
         return False
+    if _is_db_ref(path):
+        from app.models.stored_upload import StoredUpload
+
+        with _db_session() as db:
+            row = db.get(StoredUpload, path[len(_DB_PREFIX):])
+            if row is not None:
+                db.delete(row)
+                db.commit()
+        return True
     try:
         Path(path).unlink(missing_ok=True)
     except OSError:
